@@ -66,33 +66,44 @@ if(isset($_POST["id"]) && !empty($_POST["id"])){
 
     // Check input errors before updating the database
     if(empty($name_err) && empty($email_err) && empty($course_err) && empty($age_err)){
-
-        // Prepare an update statement
-        $sql = "UPDATE students SET name=?, email=?, course=?, age=? WHERE id=?";
-
-        if($stmt = $conn->prepare($sql)){
-            // Bind variables to the prepared statement as parameters
-            $stmt->bind_param("sssi", $param_name, $param_email, $param_course, $param_age, $param_id);
-
-            // Set parameters
-            $param_name = $name;
-            $param_email = $email;
-            $param_course = $course;
-            $param_age = $age;
-            $param_id = $id;
-
-            // Attempt to execute the prepared statement
-            if($stmt->execute()){
-                $success_msg = "Record updated successfully. Redirecting to view records...";
-                // Redirect to view records page after successful update
-                header("refresh:3; url=select.php"); // Redirect after 3 seconds
-                exit();
-            } else{
-                echo "Something went wrong. Please try again later. Error: " . $stmt->error;
+        // Fetch current data from database to compare
+        $sql_check = "SELECT name, email, course, age FROM students WHERE id = ?";
+        if($stmt_check = $conn->prepare($sql_check)){
+            $stmt_check->bind_param("i", $param_id_check);
+            $param_id_check = $id;
+            if($stmt_check->execute()){
+                $result_check = $stmt_check->get_result();
+                if($result_check->num_rows == 1){
+                    $row_check = $result_check->fetch_assoc();
+                    $changed = false;
+                    if($row_check['name'] !== $name) $changed = true;
+                    if($row_check['email'] !== $email) $changed = true;
+                    if($row_check['course'] !== $course) $changed = true;
+                    if((int)$row_check['age'] !== (int)$age) $changed = true;
+                    if($changed){
+                        // Prepare an update statement
+                        $sql = "UPDATE students SET name=?, email=?, course=?, age=? WHERE id=?";
+                        if($stmt = $conn->prepare($sql)){
+                            $stmt->bind_param("sssii", $param_name, $param_email, $param_course, $param_age, $param_id);
+                            $param_name = $name;
+                            $param_email = $email;
+                            $param_course = $course;
+                            $param_age = $age;
+                            $param_id = $id;
+                            if($stmt->execute()){
+                                header("Location: select.php");
+                                exit();
+                            } else{
+                                echo "Something went wrong. Please try again later. Error: " . $stmt->error;
+                            }
+                            $stmt->close();
+                        }
+                    } else {
+                        $success_msg = "No changes detected. Record was not updated.";
+                    }
+                }
             }
-
-            // Close statement
-            $stmt->close();
+            $stmt_check->close();
         }
     }
 } else {
